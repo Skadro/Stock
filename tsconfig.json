@@ -1,23 +1,17 @@
 {
     "compilerOptions": {
         // Modules
-        "target": "ESNext",
-        "module": "CommonJS",
-        "lib": [
-            "ES2019",
-            "ES2020",
-            "ES2021",
-            "ES2022",
-            "DOM"
-        ],
-        "allowArbitraryExtensions": true,
+        "target": "esnext",
+        "lib": ["ESNext"],
+        "module": "nodenext",
+        "moduleResolution": "nodenext",
         "allowUmdGlobalAccess": true,
         "resolveJsonModule": true,
 
         // Type checking
         "allowUnreachableCode": false,
         "allowUnusedLabels": false,
-        "exactOptionalPropertyTypes": false,
+        "exactOptionalPropertyTypes": true,
         "noFallthroughCasesInSwitch": true,
         "noUncheckedIndexedAccess": true,
         "useUnknownInCatchVariables": true,
@@ -57,18 +51,7 @@
         
         // Completeness
         "skipDefaultLibCheck": true,
-        "skipLibCheck": true,
+        "skipLibCheck": true
     },
-    "include": [
-        "src/index.ts",
-        "src/utils/**/*",
-        "src/routes/**/*",
-        "src/commands/**/*"
-    ],
-    "exclude": [
-        "node_modules",
-        "signature",
-        "views",
-        "**/**/*.js"
-    ]
+    "include": ["src", "scripts"]
 }

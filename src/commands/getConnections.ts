@@ -1,29 +1,21 @@
 // Internal libs
-import { Command } from '../utils/Structures';
-import { server } from '../utils/Storage';
+import { server } from "../utils/Storage";
 
 /**
  * Get connections command
- * 
- * @command
  */
 export default {
-    name: 'get_connections',
-    aliases: ['getconnections' ,'connections'],
-    async execute(): Promise<void> {
-        try {
-            if (server.server) {
-                server.server.getConnections((err: Error | null, count: number) => {
-                    if (err) {
-                        console.log(err);
-                        return;
-                    }
-
-                    console.log(`Current connections: ${count}`);
-                });
-            }
-        } catch (err) {
-            throw err;
+  name: "get_connections",
+  aliases: ["getconnections", "connections"],
+  execute(): void {
+    if (server.server !== undefined)
+      server.server.getConnections((err: Error | null, count: number) => {
+        if (err !== null) {
+          console.log(err);
+          return;
         }
-    },
-} as Command
+
+        console.log(`Current connections: ${count}`);
+      });
+  },
+};
