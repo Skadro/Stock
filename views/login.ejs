@@ -24,7 +24,9 @@
 
         <button id="submitButton">Login</button><br><br>
 
-        <label><a href="/signup">Sign Up</a></label>
+        <% if (signupAllowed) { %>
+            <label><a href="/signup">Sign Up</a></label>
+            <% } %>
     </div>
 </body>
 

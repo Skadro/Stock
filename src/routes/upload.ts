@@ -13,16 +13,6 @@ import { User } from "../utils/Structures";
 const router: Router = express.Router({ caseSensitive: true });
 
 router.get("/upload", (req: Request, res: Response) => {
-  req.on("error", (err: Error) => {
-    if (isInDevelopment()) console.log(err);
-    res.status(500).end();
-  });
-
-  res.on("error", (err: Error) => {
-    if (isInDevelopment()) console.log(err);
-    res.status(500).end();
-  });
-
   const user: User | undefined = req.session.user;
 
   if (user)

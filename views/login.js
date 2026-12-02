@@ -35,8 +35,14 @@ document.addEventListener('DOMContentLoaded', () => {
                             errorMessage.style.color = 'green';
                             errorMessage.textContent = 'Logged in';
                             setTimeout(() => window.location.href = '/', 1500);
-                        } else if (text === 'notfound') errorMessage.textContent = 'Invalid credentials';
-                    } else errorMessage.textContent = `${response.status} status`;
+                        } else if (text === 'notfound') {
+                            submitButton.disabled = false;
+                            errorMessage.textContent = 'Invalid credentials';
+                        }
+                    } else {
+                        submitButton.disabled = false;
+                        errorMessage.textContent = `${response.status} status`;
+                    }
                 }).catch(error => console.error(error));
             } catch (error) {
                 console.error(error);
@@ -50,8 +56,14 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    submitButton.addEventListener('click', () => submit());
+    submitButton.addEventListener('click', () => {
+        submitButton.disabled = true;
+        submit()
+    });
     document.addEventListener('keypress', (ev) => {
-        if (ev.code === 'Enter') submit();
+        if (ev.code === 'Enter') {
+            submitButton.disabled = true;
+            submit();
+        }
     });
 });

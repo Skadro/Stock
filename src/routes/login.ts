@@ -4,7 +4,7 @@ import { PoolConnection } from "express-mysql-session/node_modules/mysql2";
 import { RowDataPacket, QueryResult, QueryError } from "mysql2";
 
 // Internal libs
-import { server } from "../utils/Storage";
+import { config, server } from "../utils/Storage";
 import { getUser, hashPassword, isInDevelopment } from "../utils/Functions";
 import { User } from "../utils/Structures";
 
@@ -18,18 +18,8 @@ const router: Router = express.Router({ caseSensitive: true });
 router
   .route("/login")
   .get((req: Request, res: Response) => {
-    req.on("error", (err: Error) => {
-      if (isInDevelopment()) console.log(err);
-      res.status(500).end();
-    });
-
-    res.on("error", (err: Error) => {
-      if (isInDevelopment()) console.log(err);
-      res.status(500).end();
-    });
-
     if (req.session.user) {
-      res.redirect("/profile");
+      res.redirect(`/user/${req.session.user.username}`);
       return;
     }
 
@@ -39,6 +29,7 @@ router
         stylesheet: `/views/formsin.css`,
         favicon: `/views/favicon.ico`,
         script: `/views/login.js`,
+        signupAllowed: config.config.signupAllowed,
       },
       (err: Error | null | undefined, html: string) => {
         if (err) {
@@ -52,16 +43,6 @@ router
     );
   })
   .post(express.json(), (req: Request, res: Response) => {
-    req.on("error", (err: Error) => {
-      if (isInDevelopment()) console.log(err);
-      res.status(500).end();
-    });
-
-    res.on("error", (err: Error) => {
-      if (isInDevelopment()) console.log(err);
-      res.status(500).end();
-    });
-
     if (req.body) {
       if (req.session.user) {
         res.status(100).end();
@@ -84,7 +65,8 @@ router
             (err: NodeJS.ErrnoException | null, connection: PoolConnection) => {
               if (server.database) {
                 if (err) {
-                  console.log(err);
+                  if (isInDevelopment()) console.log(err);
+                  res.status(500).end();
                   server.database.releaseConnection(connection);
                   return;
                 }
@@ -94,10 +76,13 @@ router
                   [username_email, username_email],
                   (err2: QueryError | null, result: QueryResult) => {
                     if (err2) {
-                      console.log(err2);
+                      if (isInDevelopment()) console.log(err2);
+                      res.status(500).end();
                       server.database!.releaseConnection(connection);
                       return;
                     }
+
+                    server.database!.releaseConnection(connection);
 
                     if (Array.isArray(result)) {
                       const resultUser: RowDataPacket | undefined = (
@@ -145,23 +130,23 @@ router
                                 };
 
                                 req.session.save((err3: any) => {
-                                  if (err3) console.log(err3);
+                                  if (err3 && isInDevelopment())
+                                    console.log(err3);
                                 });
 
                                 res.status(200).send("found").end();
                               } else res.status(200).send("notfound").end();
-                            }
-                          }
+                            } else res.status(500).end();
+                          } else res.status(500).end();
                       } else res.status(200).send("notfound").end();
                     } else res.status(200).send("notfound").end();
                   },
                 );
               }
-
-              server.database!.releaseConnection(connection);
             },
           );
-    }
+        else res.status(400).end();
+    } else res.status(400).end();
   });
 
 export default router;

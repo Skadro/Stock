@@ -1,107 +1,130 @@
-body,
+@import url('base.css');
+
+*, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body, main {
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    min-height: 100vh;
+    font-family: 'Inter', Verdana, Arial, sans-serif;
+    background:
+        linear-gradient(160deg, #0b1e14 0%, #132d20 35%, #194832 65%, #0b1e14 100%);
+    color: #cce9dc;
+    position: relative;
+    overflow-x: hidden;
+}
+
 main {
-    margin: 0;
-    padding: 0;
-    background-color: #4E8F7C;
-}
-
-.sticky-header {
-    top: 0;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    background-color: #d7ba89;
-    padding: 10px;
-    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
-}
-
-.sticky-header nav {
+    position: relative;
+    z-index: 1;
     display: flex;
-    justify-content: space-around;
+    flex-direction: column;
     align-items: center;
+    padding: 0 1rem 4rem;
 }
 
-.sticky-header nav ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-}
-
-.sticky-header nav ul li {
-    display: inline;
-    margin-right: 20px;
-}
-
-.sticky-header nav ul li:last-child {
-    margin-right: 0;
-}
-
-.sticky-header nav ul li button {
-    background-color: #fff;
-    color: #333;
-    border: 2px solid #b39c75;
-    padding: 8px 16px;
-    border-radius: 4px;
-    font-size: 1rem;
-    cursor: pointer;
-    transition: background-color 0.2s ease, color 0.2s ease;
-}
-
-.sticky-header nav ul li button:hover {
-    background-color: #b39c75;
-    color: #fff;
-}
-
-.sticky-header nav ul li button:focus {
-    outline: none;
-    box-shadow: 0 0 0 3px rgba(179, 156, 117, 0.5);
-}
-
-#container {
-    max-width: 800px;
-    margin: 20px auto;
-    padding: 16px;
-    background-color: rgba(255, 255, 255, 0.9);
-    border-radius: 8px;
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-}
-
-.block {
-    margin-bottom: 16px;
-    text-align: center;
-}
-
-.block img,
-.block video {
-    max-width: 100%;
-    height: auto;
-    border-radius: 4px;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+        radial-gradient(ellipse 65% 55% at 50% 50%, rgba(78, 143, 124, 0.22) 0%, transparent 65%),
+        radial-gradient(ellipse 38% 30% at 28% 62%, rgba(46, 180, 120, 0.09) 0%, transparent 58%);
+    pointer-events: none;
+    z-index: 0;
 }
 
 .title {
     position: static;
+    z-index: 1;
+    width: 100%;
+    max-width: 860px;
+    font-family: 'Inter', Verdana, sans-serif;
+    font-size: 1.5rem;
+    font-weight: 300;
+    letter-spacing: 0.14em;
+    color: #c2e5d4;
     text-align: center;
-    overflow: auto;
+    margin: 2rem auto 1.25rem;
+    overflow: hidden;
     text-overflow: ellipsis;
-    border: 10px;
-    font-family: Verdana, Geneva, Tahoma, sans-serif;
-    color: #fff
+    white-space: nowrap;
+    border: none;
+}
+
+#container {
+    position: static;
+    z-index: 1;
+    width: 100%;
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 1.5rem 1.5rem 1.75rem;
+    background: rgba(8, 22, 15, 0.92);
+    border: 1px solid rgba(100, 200, 150, 0.13);
+    border-radius: 22px;
+    box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.055);
+}
+
+.block {
+    margin-bottom: 1.5rem;
+    text-align: center;
+}
+
+.block img {
+    display: block;
+    max-width: 100%;
+    max-height: 70vh;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    border-radius: 12px;
+    box-shadow: 0 8px 40px rgba(0, 0, 0, 0.55);
+    margin: 0 auto;
+}
+
+.block video {
+    display: block;
+    max-width: 100%;
+    max-height: 70vh;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    border-radius: 12px;
+    margin: 0 auto;
+    will-change: transform;
 }
 
 #delete-btn {
     display: block;
     margin: 0 auto;
-    background-color: #e74c3c;
-    color: #fff;
-    border: none;
-    padding: 10px 20px;
-    border-radius: 4px;
-    font-size: 1rem;
+    padding: 0.7rem 2rem;
+    background: rgba(160, 30, 30, 0.15);
+    color: #ff8080;
+    border: 1px solid rgba(210, 70, 70, 0.32);
+    border-radius: 10px;
+    font-family: 'Inter', Verdana, sans-serif;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
     cursor: pointer;
-    transition: background-color 0.2s ease;
+    transition: background 0.2s ease, border-color 0.2s ease,
+                color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
 }
 
 #delete-btn:hover {
-    background-color: #c0392b;
+    background: rgba(200, 45, 45, 0.28);
+    border-color: rgba(220, 80, 80, 0.6);
+    color: #ffaaaa;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 20px rgba(180, 40, 40, 0.3);
 }

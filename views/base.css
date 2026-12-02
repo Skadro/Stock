@@ -1,0 +1,73 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+.sticky-header {
+    position: sticky;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: auto;
+    z-index: 100;
+    background: rgba(7, 18, 12, 0.75);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    border-bottom: 1px solid rgba(100, 200, 150, 0.12);
+    padding: 0.75rem 1.5rem;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+}
+
+.sticky-header nav {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.sticky-header nav ul {
+    list-style: none;
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.sticky-header nav ul li {
+    display: inline;
+    margin: 0;
+}
+
+.sticky-header nav ul li a {
+    text-decoration: none;
+    display: inline-block;
+}
+
+.sticky-header nav ul li button {
+    background: rgba(255, 255, 255, 0.055);
+    color: rgba(160, 215, 185, 0.78);
+    border: 1px solid rgba(100, 200, 150, 0.2);
+    padding: 0.48rem 1.1rem;
+    border-radius: 8px;
+    font-family: 'Inter', Arial, sans-serif;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease,
+                border-color 0.2s ease, transform 0.15s ease,
+                box-shadow 0.2s ease;
+}
+
+.sticky-header nav ul li button:hover {
+    background: rgba(78, 175, 125, 0.18);
+    color: #cce9dc;
+    border-color: rgba(78, 175, 125, 0.45);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 14px rgba(47, 158, 112, 0.25);
+}
+
+.sticky-header nav ul li button:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(78, 175, 125, 0.25);
+}

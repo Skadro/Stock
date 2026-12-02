@@ -47,13 +47,16 @@ document.addEventListener('DOMContentLoaded', () => {
                                     errorMessage.style.color = 'green';
                                     errorMessage.textContent = 'Account created';
                                     setTimeout(() => window.location.href = '/login', 1500);
-                                } else errorMessage.textContent = `${response.status} status`;
-                            })
-                            .then(data => {
-                                if (data && data.error) errorMessage.textContent = data.error;
+                                } else {
+                                    submitButton.disabled = false;
+                                    errorMessage.textContent = `${response.status} status`;
+                            }
                             })
                             .catch(error => console.error(error));
-                    } else if (text === 'found') errorMessage.textContent = 'User already exists';
+                    } else if (text === 'found') {
+                        submitButton.disabled = false;
+                        errorMessage.textContent = 'User already exists';
+                    }
                 }).catch(error => console.error(error));
             } catch (error) {
                 console.error(error);
@@ -70,8 +73,14 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    submitButton.addEventListener('click', () => submit());
+    submitButton.addEventListener('click', () => {
+        submitButton.disabled = true;
+        submit();
+    });
     document.addEventListener('keypress', (ev) => {
-        if (ev.code === 'Enter') submit();
+        if (ev.code === 'Enter') {
+            submitButton.disabled = true;
+            submit();
+        }
     });
 });

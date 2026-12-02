@@ -1,6 +1,6 @@
 {
   "name": "stock",
-  "version": "7.0.0",
+  "version": "8.0.0",
   "description": "A RESTful media cataloging web service",
   "main": "./src/index.ts",
   "scripts": {
@@ -20,46 +20,49 @@
     "url": "https://github.com/Skadro/Stock/issues",
     "email": "skadrobk@yahoo.com"
   },
-  "license": "GPL-3.0",
+  "license": "MIT",
   "dependencies": {
-    "compression": "^1.8.1",
-    "cors": "^2.8.5",
-    "dotenv": "^17.2.3",
-    "ejs": "^4.0.1",
-    "express": "^5.2.1",
+    "better-sqlite3": "^13.2.0",
+    "compression": "^1.8.2",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "ejs": "^7.0.2",
+    "express": "^5.3.0",
     "express-mysql-session": "^3.0.3",
-    "express-session": "^1.18.2",
-    "fluent-ffmpeg": "2.1.3",
-    "helmet": "^8.1.0",
+    "express-session": "^1.19.0",
+    "helmet": "^8.3.0",
     "mime": "^3.0.0",
-    "multer": "^2.0.2",
-    "mysql2": "^3.16.1",
-    "ua-parser-js": "^2.0.8",
-    "zip-lib": "^1.1.2"
+    "multer": "^2.5.0",
+    "mysql2": "^3.26.0",
+    "node-av": "^7.1.0",
+    "zip-lib": "^1.5.2"
   },
   "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
     "@types/compression": "^1.8.1",
     "@types/cors": "^2.8.19",
     "@types/ejs": "^3.1.5",
     "@types/express": "^5.0.6",
     "@types/express-mysql-session": "^3.0.8",
-    "@types/express-session": "^1.18.2",
-    "@types/fluent-ffmpeg": "2.1.28",
+    "@types/express-session": "^1.19.0",
     "@types/mime": "^3.0.4",
-    "@types/multer": "^2.0.0",
+    "@types/multer": "^2.3.0",
     "@types/node": "^24.10.9",
-    "@types/ua-parser-js": "^0.7.39",
-    "@typescript-eslint/eslint-plugin": "^8.53.1",
-    "@typescript-eslint/parser": "^8.53.1",
+    "@typescript-eslint/eslint-plugin": "^8.74.0",
+    "@typescript-eslint/parser": "^8.74.0",
     "eslint": "^9.39.2",
     "eslint-plugin-import": "^2.32.0",
-    "eslint-plugin-jsdoc": "^62.2.0",
-    "eslint-plugin-prettier": "^5.5.5",
-    "prettier": "^3.8.0",
+    "eslint-plugin-jsdoc": "^64.4.0",
+    "eslint-plugin-prettier": "^5.5.6",
+    "prettier": "^3.9.6",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.3"
   },
   "engines": {
-    "node": ">=24.13.0"
+    "node": ">=24.12.0"
+  },
+  "allowScripts": {
+    "node-av": true,
+    "better-sqlite3": true
   }
 }

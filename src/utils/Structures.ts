@@ -77,14 +77,9 @@ export interface ConfigObject {
   filesPerPage: number;
 
   /**
-   * The number of files per day
+   * Whether or not account creation is allowed
    */
-  maxFilesPerDay: number;
-
-  /**
-   * The admin password used for catalog administration
-   */
-  adminPassword: string;
+  signupAllowed: boolean;
 
   /**
    * Files (in the `views` folder) allowed to be sent to the client
@@ -135,9 +130,9 @@ export interface EncryptedSignature {
  */
 export interface StockFileType {
   /**
-   * The type of media (`image` or `video`)
+   * The type of media
    */
-  mediaType: "image" | "video" | "directory" | null;
+  mediaType: string | null;
 
   /**
    * The media MIME type
@@ -200,29 +195,25 @@ export interface User {
 }
 
 /**
- * @class
+ * The object model used for storing media dimension information
+ * @interface
+ */
+export interface Dimension {
+  filepath: string;
+  width: number;
+  height: number;
+  duration?: number | null;
+}
+
+/**
  * The class where the `config.json` content and path are stored
+ * @class
  */
 export class Config {
   /**
    * Configuration object
    */
-  config: ConfigObject = {
-    server: {
-      domain: "localhost",
-      port: 80,
-      rootDir: "stock",
-      socketTimeout: 300000,
-      keepAliveTimeout: 10000,
-      requestTimeout: 30000,
-      headersTimeout: 10000,
-      signatureExpiry: 86400,
-    },
-    filesPerPage: 30,
-    maxFilesPerDay: 5000,
-    adminPassword: "admin",
-    viewsFiles: [],
-  };
+  config: ConfigObject;
 
   /**
    * Configiration file path
@@ -234,68 +225,50 @@ export class Config {
    * @param configFilePath Config file path
    */
   constructor(configFilePath: string) {
-    try {
-      const config: ConfigObject | null | undefined = JSON.parse(
-        fs.readFileSync(configFilePath, "utf-8"),
-      );
+    const config: ConfigObject | null | undefined = JSON.parse(
+      fs.readFileSync(configFilePath, "utf-8"),
+    );
 
-      if (config && typeof config === "object") {
-        this.config = config;
-        this.configFilePath = configFilePath;
-      } else throw new Error("Invalid config file");
-    } catch (err) {
-      console.log(err);
-    }
+    if (config && typeof config === "object") {
+      this.config = config;
+      this.configFilePath = configFilePath;
+    } else throw new Error("Invalid config file");
   }
 
   /**
    * Refreshes the `config` object, re-reading the `config.json` file
    * @function
-   * @returns {boolean} Whether the reload was successful or not
+   * @returns {void}
    */
-  reload(): boolean {
-    try {
-      const config: ConfigObject | null | undefined = JSON.parse(
-        fs.readFileSync(this.configFilePath!, "utf-8"),
-      );
+  reload(): void {
+    const config: ConfigObject | null | undefined = JSON.parse(
+      fs.readFileSync(this.configFilePath!, "utf-8"),
+    );
 
-      if (config && typeof config === "object") {
-        this.config = config;
-        return true;
-      } else throw new Error("Invalid config file");
-    } catch (err) {
-      console.log(err);
-    }
-    return false;
+    if (config && typeof config === "object") this.config = config;
+    else throw new Error("Invalid config file");
   }
 
   /**
    * Rewrites the `config.json` from the stored `config` object or the a `newConfig` object (if defined)
    * @function
    * @param newConfig A `ConfigObject` from where to rewrite the config file
-   * @returns {boolean} Whether the write task was successful or not
+   * @returns {void}
    */
-  rewrite(newConfig?: ConfigObject): boolean {
-    try {
-      if (newConfig) {
-        fs.writeFileSync(
-          this.configFilePath!,
-          JSON.stringify(newConfig, null, "\t"),
-          "utf-8",
-        );
-        this.config = newConfig;
-        return true;
-      } else {
-        fs.writeFileSync(
-          this.configFilePath!,
-          JSON.stringify(this.config, null, "\t"),
-          "utf-8",
-        );
-        return true;
-      }
-    } catch (err) {
-      console.log(err);
-    }
-    return false;
+  rewrite(newConfig?: ConfigObject): void {
+    if (newConfig) {
+      fs.writeFileSync(
+        this.configFilePath!,
+        JSON.stringify(newConfig, null, "\t"),
+        "utf-8",
+      );
+
+      this.config = newConfig;
+    } else
+      fs.writeFileSync(
+        this.configFilePath!,
+        JSON.stringify(this.config, null, "\t"),
+        "utf-8",
+      );
   }
 }

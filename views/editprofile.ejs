@@ -13,20 +13,9 @@
 </head>
 
 <body>
-    <header class="sticky-header">
-        <nav>
-            <ul>
-                <li><a href="/profile"><button>Profile</button></a></li>
-                <li><a href="/stock"><button>My stock</button></a></li>
-                <li><a href="/upload"><button>Upload</button></a></li>
-                <li><a href="/logout"><button>Logout</button></a></li>
-            </ul>
-        </nav>
-    </header>
+    <%- include('header') %>
     <main>
         <section id="account-section" class="edit-section">
-            <h4>Username: </h4>
-            <input type="text" id="username-box" value="<%= user.username %>" placeholder="Username">
             <h4>Email: </h4>
             <input type="email" id="email-box" value="<%= user.email %>" placeholder="Email">
             <h4>Password: </h4>

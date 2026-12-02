@@ -12,16 +12,7 @@
 </head>
 
 <body>
-    <header class="sticky-header">
-        <nav>
-            <ul>
-                <li><a href="/profile"><button>Profile</button></a></li>
-                <li><a href="/stock"><button>My stock</button></a></li>
-                <li><a href="/upload"><button>Upload</button></a></li>
-                <li><a href="/logout"><button>Logout</button></a></li>
-            </ul>
-        </nav>
-    </header>
+    <%- include('header') %>
     <main>
         <section class="profile-info">
             <% if (sameUser) { %>
@@ -29,28 +20,32 @@
                     <img src="<%= user.avatar_url %>" alt="<%= user.username %>'s avatar">
                     <% } %>
                         <h2>
-                            <%= user.username %>
+                            <%= user.display_name ?? user.username %>
                         </h2>
                         <p>Email: <%= user.email %>
-                        </p>
-                        <% } else { %>
-                            <% if (viewedUser) { %>
-                                <% if (viewedUser.avatar_url) { %>
-                                    <img src="<%= viewedUser.avatar_url %>" alt="<%= viewedUser.username %>'s avatar">
+                                <% if (user.bio) { %>
+                                    <p>
+                                        <%= user.bio %>
+                                    </p>
                                     <% } %>
-                                        <h2>
-                                            <%= viewedUser.username %>
-                                        </h2>
-                                        <% if (sameUser) { %>
-                                            <p>Email: <%= user.email %>
-                                            </p>
-                                            <% } %>
+                                        <% } else if (viewedUser) { %>
+                                            <% if (viewedUser.avatar_url) { %>
+                                                <img src="<%= viewedUser.avatar_url %>"
+                                                    alt="<%= viewedUser.username %>'s avatar">
                                                 <% } %>
-                                                    <% } %>
+                                                    <h2>
+                                                        <%= viewedUser.display_name ?? viewedUser.username %>
+                                                    </h2>
+                                                    <% if (user.bio) { %>
+                                                        <p>
+                                                            <%= user.bio %>
+                                                        </p>
+                                                        <% } %>
+                                                            <% } %>
         </section>
         <% if (sameUser) { %>
             <section class="profile-actions">
-                <a href="/profile/edit">Edit profile</a>
+                <a href="/user/<%= user.username %>/edit">Edit profile</a>
             </section>
             <% } %>
                 <section class="media-gallery">
@@ -89,9 +84,21 @@
                                                         </video>
                                                     </a>
                                                 </div>
-                                                <% } %>
-                                                    <% }) %>
-                                                        <% } %>
+                                                <% } else if (file.type.mediaType==='directory' &&
+                                                    file.type.contentType==='directory' ) { %>
+                                                    <div class="block">
+                                                        <a href="<%= file.url %>"
+                                                            aria-label="Go to <%= file.filename %>">
+                                                            <img src="<%= directoryIcon %>" alt="<%= file.filename %>"
+                                                                loading="lazy">
+                                                            <span>
+                                                                <%= file.filename %>
+                                                            </span>
+                                                        </a>
+                                                    </div>
+                                                    <% } %>
+                                                        <% }) %>
+                                                            <% } %>
                     </div>
                 </section>
     </main>

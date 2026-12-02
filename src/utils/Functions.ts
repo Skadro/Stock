@@ -6,7 +6,6 @@ import http from "http";
 import https from "https";
 import crypto from "crypto";
 import readline from "readline";
-import { escape } from "querystring";
 import mysql, {
   RowDataPacket,
   PoolConnection,
@@ -17,22 +16,33 @@ import helmet from "helmet";
 import compression from "compression";
 import MySQLStore from "express-mysql-session";
 import session from "express-session";
-import uaParser from "ua-parser-js";
+import Database, {
+  Database as DatabaseType,
+  RunResult,
+  Statement,
+} from "better-sqlite3";
 
 // Routes
+import mime from "mime";
+import { ProbeResult, probeSync } from "node-av";
 import root from "../routes/root";
 import views from "../routes/views";
 import oembed from "../routes/oembed";
 import signup from "../routes/signup";
 import login from "../routes/login";
 import logout from "../routes/logout";
-import profile from "../routes/profile";
 import user from "../routes/user";
 import stock from "../routes/stock";
 import upload from "../routes/upload";
 
 // Internal libs
-import { Command, EncryptedSignature, User } from "./Structures";
+import {
+  Command,
+  Dimension,
+  EncryptedSignature,
+  StockFile,
+  User,
+} from "./Structures";
 import { server, config, commands, mediaRegEx } from "./Storage";
 
 const rl: readline.Interface = readline.createInterface({
@@ -120,50 +130,151 @@ export async function commandPrompt(): Promise<void> {
  */
 export function isInteger(text: any): text is number {
   if (typeof text === "string" && text.length === 0) return false;
-  if (
-    isNaN(Number(text)) ||
-    !Number.isSafeInteger(Number(text)) ||
-    !Number.isInteger(Number(text))
-  )
-    return false;
 
-  let integer: boolean = true;
-
-  if (typeof text === "string")
-    for (let i: number = 0; i < text.length; i++)
-      if (
-        isNaN(Number(text.charAt(i))) ||
-        !Number.isSafeInteger(Number(text.charAt(i)))
-      ) {
-        integer = false;
-        break;
-      }
-
-  if (Number.parseInt(text) <= 0) integer = false;
-
-  return integer;
+  return /^[1-9]\d*$/.test(text);
 }
 
 /**
  * Checks if a value is invalid (`null` or `undefined`)
+ * @function
  * @param value The value
  * @returns {boolean} Whether the value is invalid or not
  */
 export function isInvalid(value: any): value is null | undefined {
-  return value === null || value === undefined;
+  return (
+    value === null ||
+    value === undefined ||
+    (typeof value === "string" && value.length === 0)
+  );
 }
 
 /**
- * Generates the AES key (for the signatures)
+ * Checks if the application is running in the `development` mode
  * @function
+ * @returns {boolean} Whether the application is running in `development` mode
+ */
+export function isInDevelopment(): boolean {
+  return process.env.NODE_ENV === "development";
+}
+
+/**
+ * Reduces a filename to its base component and rejects anything unsafe
+ * @function
+ * @param originalName The raw filename
+ * @returns {string | null} the sanitized filename, or null if it can't be made safe
+ */
+export function sanitizeFilename(originalName: string): string | null {
+  const base: string = path.basename(originalName).trim();
+  if (!base || base === "." || base === "..") return null;
+
+  return base;
+}
+
+/**
+ * Resolves `parts` under `base` and guarantees the result stays inside `base`
+ * @function
+ * @param base The path base
+ * @param parts An array of path parts
+ * @returns {string | null} the resolved path, or null if it would escape `base`
+ */
+export function safeJoin(base: string, ...parts: string[]): string | null {
+  const baseResolved: string = path.resolve(base);
+  const target: string = path.resolve(baseResolved, ...parts);
+  if (target !== baseResolved && !target.startsWith(baseResolved + path.sep))
+    return null;
+
+  return target;
+}
+
+/**
+ * Checks if the provided username is valid
+ * @function
+ * @param username The username string
+ * @returns {boolean} Whether or not the username is a string and valid
+ */
+export function isValidUsername(username: unknown): username is string {
+  return typeof username === "string" && /^[a-zA-Z0-9_-]{3,32}$/.test(username);
+}
+
+export function escapeHtmlAttribute(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/**
+ * Ends a response with `status`, but only if the connection is still writable
+ * @function
+ * @param res The response object
+ * @param status The status with which `res` can be ended.
  * @returns {void}
  */
-export function generateKey(): void {
+export function safeError(res: Response, status: number): void {
+  if (res.headersSent || res.writableEnded || res.destroyed) return;
+
   try {
-    process.env.KEY = crypto.randomBytes(16).toString("hex");
+    res.status(status).end();
+  } catch (err) {
+    if (isInDevelopment()) console.log(err);
+  }
+}
+
+/**
+ * Sends a forbidden response to a request (typically when a signature expires)
+ * @function
+ * @param res The response object
+ * @returns {boolean} Whether the file was successfully sent or an error occurred
+ */
+export function sendForbidden(res: Response): boolean {
+  try {
+    res.set("Content-Type", "image/jpeg");
+    res
+      .status(200)
+      .sendFile(
+        path.resolve(`./views/403.jpg`),
+        (err2: NodeJS.ErrnoException | null | undefined) => {
+          if (err2) {
+            if (
+              isInDevelopment() &&
+              err2.code !== "ECONNABORTED" &&
+              err2.code !== "ECONNRESET" &&
+              err2.code !== "EPIPE"
+            )
+              console.log(err2);
+            safeError(res, 500);
+          }
+        },
+      );
+
+    return true;
   } catch (err) {
     console.log(err);
+    return false;
   }
+}
+
+export function attachAbortHandling(req: Request, res: Response): void {
+  const isBenignAbort: (code?: string) => boolean = (code?: string): boolean =>
+    code === "ECONNRESET" ||
+    code === "EPIPE" ||
+    code === "ECONNABORTED" ||
+    code === "ERR_STREAM_PREMATURE_CLOSE";
+
+  const handle: (err: NodeJS.ErrnoException) => void = (
+    err: NodeJS.ErrnoException,
+  ) => {
+    if (isInDevelopment() && !isBenignAbort(err.code)) console.log(err);
+    safeError(res, 500);
+  };
+
+  req.on("error", handle);
+  res.on("error", handle);
+
+  req.socket.on("error", (err: NodeJS.ErrnoException) => {
+    if (isInDevelopment() && !isBenignAbort(err.code)) console.log(err);
+  });
 }
 
 /**
@@ -250,42 +361,6 @@ export function checkTimeDifference(
 }
 
 /**
- * Checks if the `User-Agent` header value is valid
- *
- * @function
- * @param req The request object
- * @returns {boolean} Whether the user is valid, based on the `User-Agent` header
- */
-export function checkUserAgent(req: Request): boolean {
-  try {
-    const userAgent: string | undefined = req.headers["user-agent"];
-
-    if (userAgent) {
-      if (
-        RegExp(
-          /(?:discordbot|discordapp(?:\.com)?|discord\.com|twitterbot)/gi,
-        ).test(userAgent)
-      )
-        return true;
-
-      const ua: uaParser.IResult = uaParser.UAParser(userAgent);
-      return (
-        ua.browser.name !== undefined &&
-        ua.browser.version !== undefined &&
-        ua.engine.name !== undefined &&
-        ua.engine.version !== undefined &&
-        ua.os.name !== undefined &&
-        ua.os.version !== undefined
-      );
-    }
-  } catch (err) {
-    console.log(err);
-  }
-
-  return false;
-}
-
-/**
  * Checks if a file is a valid media file or zip archive
  * @function
  * @param ext The file extention
@@ -338,10 +413,12 @@ export function getUser(
 }
 
 export function hashPassword(rawPassword: string, salt?: string): string {
-  let randomSalt: string | undefined = undefined;
-  if (!salt) randomSalt = crypto.randomBytes(32).toString("hex");
+  const usedSalt: string =
+    salt !== undefined && salt.length > 0
+      ? salt
+      : crypto.randomBytes(32).toString("hex");
 
-  return `${crypto.pbkdf2Sync(rawPassword, salt ? salt : randomSalt!, 1000, 64, "sha512").toString("hex")}/${salt ? salt : randomSalt!}`;
+  return `${crypto.pbkdf2Sync(rawPassword, usedSalt, 1000, 64, "sha512").toString("hex")}/${usedSalt}`;
 }
 
 /**
@@ -405,14 +482,6 @@ export function databaseConnectionSetup(): void {
 }
 
 /**
- * Checks if the application is running in the `development` mode
- * @returns {boolean} Whether the application is running in `development` mode
- */
-export function isInDevelopment(): boolean {
-  return process.env.NODE_ENV === "development";
-}
-
-/**
  * Gets the HTTP protocol based on the presence of a TLS certificate
  * @function
  * @returns {'http' | 'https'} The URL protocol
@@ -452,7 +521,7 @@ export function getURL(...parts: (string | null | undefined)[]): string {
     .filter(
       (part: string | null | undefined) => part !== null && part !== undefined,
     )
-    .forEach((part: string) => (url += `/${escape(part)}`));
+    .forEach((part: string) => (url += `/${part}`));
 
   return url;
 }
@@ -467,6 +536,11 @@ export function serverSetup(): void {
     try {
       if (!process.env.SESSION_SECRET) {
         console.log("You need to provide a session secret");
+        return;
+      }
+
+      if (!process.env.MEDIA_KEY || process.env.MEDIA_KEY.length !== 32) {
+        console.log("You need to provide a valid media signature key");
         return;
       }
 
@@ -537,7 +611,7 @@ export function serverSetup(): void {
           crossOriginOpenerPolicy: isHttps ? { policy: "same-origin" } : false,
           crossOriginResourcePolicy: { policy: "cross-origin" },
           dnsPrefetchControl: { allow: false },
-          frameguard: { action: "sameorigin" },
+          frameguard: false,
           hidePoweredBy: true,
           hsts: isHttps,
           ieNoOpen: true,
@@ -549,33 +623,28 @@ export function serverSetup(): void {
         }),
         (_req: Request, res: Response, next: NextFunction) => {
           res.set("Origin-Agent-Cluster", getURL());
-          res.set(
-            "Cache-Control",
-            "private, no-cache, no-store, must-revalidate, proxy-revalidate, max-age=0",
-          );
-          res.set("Expires", "Mon, 01 Jan 1990 00:00:00 GMT");
-          res.set("Pragma", "no-cache");
+          res.set("Cache-Control", "public, max-age=31536000, immutable");
+          res.set("Expires", new Date(Date.now() + 31536000000).toUTCString());
 
           next();
         },
         compression(),
         (req: Request, res: Response, next: NextFunction) => {
-          const isUAValid: boolean = checkUserAgent(req);
           const isHostValid: boolean = req.headers.host
             ? req.headers.host === config.config.server.domain ||
               req.headers.host ===
-                `${config.config.server.domain}:${getURLPort(config.config.server.port, true)}`
+                `${config.config.server.domain}${getURLPort(config.config.server.port, true)}`
             : false;
 
-          if (!isUAValid || !isHostValid || req.xhr) {
-            res.redirect("http://127.0.0.1");
+          if (!isHostValid) {
+            res.status(404).end();
             if (isInDevelopment()) console.log(`${req.ip} redirected`);
           } else next();
         },
         session({
           secret: process.env.SESSION_SECRET,
-          resave: true,
-          saveUninitialized: true,
+          resave: false,
+          saveUninitialized: false,
           store: sessionStore,
           cookie: {
             secure:
@@ -587,13 +656,16 @@ export function serverSetup(): void {
             sameSite: "strict",
           },
         }),
+        (req: Request, res: Response, next: NextFunction) => {
+          attachAbortHandling(req, res);
+          next();
+        },
         root,
         views,
         oembed,
         signup,
         login,
         logout,
-        profile,
         user,
         stock,
         upload,
@@ -616,8 +688,6 @@ export function serverSetup(): void {
       server.server.keepAliveTimeout = config.config.server.keepAliveTimeout;
       server.server.requestTimeout = config.config.server.requestTimeout;
       server.server.headersTimeout = config.config.server.headersTimeout;
-
-      generateKey();
 
       server.server.listen(config.config.server.port, () => {
         console.log(
@@ -780,18 +850,14 @@ export function changeHeadersTimeout(timeout: number): void {
 /**
  * Changes the expiration time of the signatures
  * @function
- * @param expiry The new expiry time
+ * @param expiry The new expiry time (in milliseconds)
  * @returns {void}
  */
 export function changeSignatureExpiry(expiry: number): void {
   config.config.server.signatureExpiry = expiry;
   config.rewrite();
 
-  generateKey();
-
-  console.log(
-    "Signature expiry time changed successfully. The existing signatures have been invalidated",
-  );
+  console.log("Signature expiry time changed successfully.");
 }
 
 /**
@@ -808,42 +874,199 @@ export function changeFilesPerPage(filesPerPage: number): void {
 }
 
 /**
- * Changes the admin password
+ * Changes the switch for the account creation permission
  * @function
- * @param password The new password
+ * @param signupAllowedSwitch The new `signup allowed` boolean value
  * @returns {void}
  */
-export function changeAdminPassword(password: string): void {
-  config.config.adminPassword = password;
+export function changeSignupAllowed(signupAllowedSwitch: boolean): void {
+  config.config.signupAllowed = signupAllowedSwitch;
   config.rewrite();
 
-  console.log("Admin password changed successfully");
+  console.log("Signup allowed value changed successfully");
 }
 
-/**
- * Sends a forbidden response to a request (typically when a signature expires)
- * @function
- * @param res The response object
- * @returns {boolean} Whether the file was successfully sent or an error occurred
- */
-export function sendForbidden(res: Response): boolean {
+export function processFiles(
+  fullPath: string,
+  username: string,
+  req: Request,
+  res: Response,
+  redirectURL?: string,
+  dirPath?: string,
+  profileView?: true,
+): { files: StockFile[]; pages: number } | undefined {
+  let files: StockFile[] | string[] = fs.readdirSync(fullPath, "utf-8");
+
+  const dirs: Set<string> = new Set<string>();
+
+  const directories: string[] = files.filter((file: string) => {
+    if (fs.lstatSync(`${fullPath}/${file}`).isDirectory()) {
+      dirs.add(file);
+      return true;
+    } else return false;
+  });
+
+  files = [
+    ...directories.sort((a: string, b: string) =>
+      a.localeCompare(b, undefined, {
+        numeric: true,
+        sensitivity: "base",
+      }),
+    ),
+    ...files
+      .filter((file: string) => !dirs.has(file))
+      .sort((a: string, b: string) =>
+        a.localeCompare(b, undefined, {
+          numeric: true,
+          sensitivity: "base",
+        }),
+      ),
+  ];
+
+  const pages: number = Math.ceil(files.length / config.config.filesPerPage);
+
+  if (profileView === undefined) {
+    if (
+      redirectURL &&
+      req.query.page &&
+      isInteger(req.query.page.toString()) &&
+      (parseInt(req.query.page.toString()) > pages ||
+        parseInt(req.query.page.toString()) < 1)
+    ) {
+      res.redirect(redirectURL);
+      return undefined;
+    }
+
+    const startIndex: number =
+      ((req.query.page ? parseInt(req.query.page.toString()) : 1) - 1) *
+      config.config.filesPerPage;
+    const endIndex: number = Math.min(
+      startIndex + config.config.filesPerPage,
+      files.length,
+    );
+
+    files = files.slice(startIndex, endIndex);
+  } else if (files.length > 10) files = files.slice(0, 9);
+
+  const dimensionsPath: string = path.resolve(
+    `./${config.config.server.rootDir}/${username}/dimensions.db`,
+  );
+  const dimensions: DatabaseType = new Database(dimensionsPath);
+
+  dimensions.pragma("journal_mode = WAL");
+  dimensions.exec(
+    `CREATE TABLE IF NOT EXISTS dimensions (filepath TEXT PRIMARY KEY, width INTEGER NOT NULL, height INTEGER NOT NULL, duration INTEGER NULL)`,
+  );
+
+  const selectDnStmt: Statement<string, Dimension> = dimensions.prepare<
+    string,
+    Dimension
+  >(
+    "SELECT filepath, width, height, duration FROM dimensions WHERE filepath = ?",
+  );
+
+  const key: Buffer = Buffer.from(process.env.MEDIA_KEY!, "hex");
+
   try {
-    res.set("Content-Type", "image/jpeg");
-    res
-      .status(200)
-      .sendFile(
-        path.resolve(`./views/403.jpg`),
-        (err: Error | null | undefined) => {
-          if (err) {
-            if (isInDevelopment()) console.log(err);
-            res.status(500).end();
-          }
-        },
+    files = files
+      .map((file: string) => {
+        const filePath: string = `${fullPath}/${file}`;
+        const fileStats: fs.Stats = fs.lstatSync(filePath);
+
+        const signature: EncryptedSignature | null = !fileStats.isDirectory()
+          ? generateSignature(`${Date.now()}|${path.parse(filePath).base}`, key)
+          : null;
+        if (!signature && !fileStats.isDirectory()) throw "Invalid sig";
+
+        let fileDimensions: Dimension | undefined = undefined;
+
+        if (!fileStats.isDirectory())
+          fileDimensions = selectDnStmt.get(filePath);
+
+        return {
+          url: `/user/${username}/stock${dirPath ? `/${dirPath}` : ""}/${file}`,
+          source: fileStats.isDirectory()
+            ? `/user/${username}/stock${dirPath ? `/${dirPath}` : ""}/${file}`
+            : signature
+              ? `/user/${username}/stock${dirPath ? `/${dirPath}` : ""}/${file}?source=1&signature=${signature.signature}&iv=${signature.iv}`
+              : null,
+          filename: path.parse(filePath).base,
+          type: {
+            mediaType: fileStats.isDirectory()
+              ? "directory"
+              : mediaRegEx.image.test(path.parse(filePath).ext)
+                ? "image"
+                : mediaRegEx.video.test(path.parse(filePath).ext)
+                  ? "video"
+                  : null,
+            contentType: fileStats.isDirectory()
+              ? "directory"
+              : mime.getType(path.parse(filePath).ext),
+          },
+          ...(fileDimensions
+            ? {
+                width: fileDimensions.width,
+                height: fileDimensions.height,
+              }
+            : {}),
+        };
+      })
+      .filter(
+        (file: StockFile) => file.type.mediaType && file.type.contentType,
       );
 
-    return true;
-  } catch (err) {
-    console.log(err);
-    return false;
+    if (req.query.filter)
+      files = files.filter(
+        (file: StockFile) =>
+          req.query.filter!.toString() === file.type.mediaType,
+      );
+  } catch (err: unknown) {
+    files = [];
+    if (err !== "Invalid sig") throw err;
   }
+
+  if (files.length > 0) {
+    const insertDnStmt: Statement<
+      [string, number, number, number | null],
+      RunResult
+    > = dimensions.prepare<[string, number, number, number | null], RunResult>(
+      `INSERT INTO dimensions (filepath, width, height, duration) VALUES (?, ?, ?, ?)`,
+    );
+
+    (files as StockFile[]).forEach((file: StockFile) => {
+      try {
+        const filePath: string = `${fullPath}/${file.filename}`;
+
+        if (fs.existsSync(filePath) && fs.lstatSync(filePath).isFile()) {
+          const data: ProbeResult = probeSync(filePath);
+
+          if (
+            data.streams[0] &&
+            data.streams[0].width &&
+            data.streams[0].height
+          )
+            insertDnStmt.run(
+              filePath,
+              data.streams[0].width,
+              data.streams[0].height,
+              data.duration > 0 ? Math.floor(data.duration) : null,
+            );
+        }
+      } catch (err: any) {
+        if (
+          err.code !== "SQLITE_CONSTRAINT_UNIQUE" &&
+          err.code !== "SQLITE_CONSTRAINT_PRIMARYKEY"
+        )
+          throw err;
+      }
+    });
+  } else {
+    res.status(404).send("No files available").end();
+    dimensions.close();
+    return undefined;
+  }
+
+  dimensions.close();
+
+  return { files: files as StockFile[], pages: pages };
 }

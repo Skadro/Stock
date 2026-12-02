@@ -5,7 +5,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!saveButton || !status) return;
 
     saveButton.addEventListener('click', () => {
-        const username = document.getElementById("username-box").value;
+        saveButton.disabled = true;
+
         const email = document.getElementById("email-box").value;
         const password = document.getElementById("password-box").value;
         const confirm_password = document.getElementById("confirm-password-box").value;
@@ -14,7 +15,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const bio = document.getElementById("bio-box").value;
 
         const body = {
-            username: username,
             email: email,
             password: password,
             confirm_password: confirm_password,
@@ -23,21 +23,34 @@ document.addEventListener('DOMContentLoaded', () => {
             bio: bio
         }
 
-        fetch('/profile/edit', {
+        fetch('/profile', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json'
             },
             body: JSON.stringify(body)
         })
-            .then(async (_res) => {
-                //const json = await res.json();
-                status.style.color = 'green';
-                status.textContent = `Settings updated`;
+            .then(async (res) => {
+                if (res.ok) {
+                    status.style.color = 'green';
+                    status.textContent = `Settings updated`;
+                    saveButton.disabled = false;
+                } else {
+                    const json = await res.json();
+                    let statusText = '';
+
+                    if (json.password === "unmatched") statusText += "Passwords do not match";
+                    if (json.avatar === "invalid") statusText += "Invalid avatar URL";
+
+                    status.textContent = statusText.length > 0 ? statusText : "Error";
+
+                    saveButton.disabled = false;
+                }
             }).catch(error => {
                 console.error('Error:', error);
                 status.style.color = 'red';
                 status.textContent = 'Error';
+                saveButton.disabled = false;
             });
     });
 });

@@ -12,6 +12,7 @@
     <meta http-equiv="content-type" content="text/html; charset=UTF-8" />
     <meta name="application-name" content="Stock" />
     <meta name="author" content="Skadro" />
+    <meta name="description" content="<%= meta.description %>" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="google" content="nositelinkssearchbox" />
@@ -20,10 +21,12 @@
     <link rel="alternate" type="text/xml+oembed" href="<%= meta.oEmbed %>&format=xml" title="<%= meta.filename %>" />
     <meta property="og:url" content="<%= meta.url %>" />
     <meta property="og:title" content="<%= meta.filename %>" />
-    <meta name="twitter:site" content="@<%= meta.siteName.toLowerCase().replace(/[^a-zA-Z0-9_]|^\d+/g, '') %>" />
+    <meta property="og:description" content="<%= meta.description %>" />
+    <meta property="og:site_name" content="<%= meta.siteName %>" />
     <meta name="twitter:title" content="<%= meta.filename %>" />
+    <meta name="twitter:description" content="<%= meta.description %>" />
     <% if (meta.mediaType==='image' ) { %>
-        <meta property="og:type" content="photo" />
+        <meta property="og:type" content="website" />
         <meta property="og:image" content="<%= meta.mediaURL %>" />
         <% if (secured) { %>
             <meta property="og:image:secure_url" content="<%= meta.mediaURL %>" />
@@ -57,16 +60,7 @@
 </head>
 
 <body>
-    <header class="sticky-header">
-        <nav>
-            <ul>
-                <li><a href="/profile"><button>Profile</button></a></li>
-                <li><a href="/stock"><button>My stock</button></a></li>
-                <li><a href="/upload"><button>Upload</button></a></li>
-                <li><a href="/logout"><button>Logout</button></a></li>
-            </ul>
-        </nav>
-    </header>
+    <%- include('header') %>
     <main>
         <h1 class="title">
             <%= meta.title %>
